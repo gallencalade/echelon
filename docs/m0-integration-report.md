@@ -1,6 +1,6 @@
 # Echelon — M0 接入验证报告
 
-- 日期：2026-12-19（Asia/Shanghai）
+- 日期：2026-12-19（Asia/Shanghai）；分层重构复核：2026-12-20（Asia/Shanghai）
 - 运行环境：DSH `0.3.0-rc.2`（本地运行）
 - 插件：`@local/echelon` `0.1.0`（本地 link 安装；本报告已脱敏本机路径与会话标识）
 - 安装结果：`plugin_manager.install_bundle` → `application: applied`，`enabled: true`
@@ -26,11 +26,13 @@ Client 侧在安装检查中确认 `sidebar.panellist` 的 `echelon`（order 32�
 | 指挥官 Agent 会话 | 通过 | Session ID 由插件持久化（不公开）；使用默认模型选择 `deepseek-account / deepseek-flash / reasoningEffort=max`；`agentPreset: standard` |
 | 会话持久化 | 通过 | 一次 bundle 禁用/启用后 `commanderSessionId` 保持不变；`lastSelfTest` 保留且未被重复执行；`bootCount` 从 1 变为 2 |
 | 项目路径迁移 | 通过 | 项目迁移到新路径并重新安装后，profile link 指向新路径；`bootCount` 2 → 3；Session ID 与自检结果保持不变；`sidebar.panellist` 的 `echelon` 仍 active |
+| 分层重构后重载 | 通过 | Core 与 DSH 存储/harness/前端适配器拆分后执行 bundle 禁用/启用；`@local/echelon` row 仍 active；`bootCount` 3 → 4，Session ID 与自检结果保持不变；已核对 `echelon` storage JSON |
+| Core 单元测试 | 通过 | `test/core/` 下 10 个 `node:test` 用例通过：领域模型（7+3 天赋与默认规则）、Core 指挥官服务（自检、对话、校验、无默认模型、恢复）与架构边界检查 |
 | 每 Agent 上下文/工具 | 通过 | Session `request/header` 的 `tools` **仅包含 `echelon_ping`**；model 配置为 `deepseek-account / deepseek-flash / reasoningEffort=max / maxTokens=256000`；system message 包含 Echelon M0 自检指挥官 section；证明 `agentPresets.resolve` + `agentPresets.mount` + `tools.register` + `tools.restrict({ allow: [] })` 组合生效 |
 | 自动自检（真实模型） | 通过 | `lastSelfTest.ok: true`；`source: auto`；`reply: "pong: m0-self-test"`；`toolNames: ["echelon_ping"]`；usage 合计 `inputTokens 2708 / outputTokens 83 / cacheReadTokens 2304 / totalTokens 5095`（两个 assistant 回合分别为 2534 与 2561 tokens） |
 | 工具调用与回合结束 | 通过 | Session 事件含 `tool/call`（`echelon_ping`，参数 `{\"message\":\"m0-self-test\"}`）、`tool/result`（`pong: m0-self-test`）与 `turn/end`（`completed`） |
 | 内部 Session 隐藏（A-6） | 数据层通过 | DSH Workspace 注册表不包含该 Session；Session 文件保存在 DSH 本机 sessions 目录（路径不公开）。完整 UI/Session 列表的视觉确认仍待手工完成 |
-| 语法与 schema 检查 | 通过 | `index.js`、`client.js`、`src/host/m0-service.js`、`m0-domain.js`、`m0-prompts.js` 均通过 `node --check`；`m0-domain.js` / `m0-prompts.js` 可导入，domain 名为 `echelon`、工具名为 `echelon_ping`；`icon.svg` XML 解析通过 |
+| 语法与 schema 检查 | 通过 | `index.js`、`client.js`、`src/core/echelon-core.js`、`src/adapters/dsh/harness.js`、`store.js`、`store-schema.js`、`frontend.js` 通过 `node --check`；Core 与 DSH 模块可导入；domain 名为 `echelon`、版本 1、工具名为 `echelon_ping`；`icon.svg` XML 解析通过 |
 | Host HTTP 路由 | **待验证** | M0 已注册 `GET /api/echelon/state`、`POST /api/echelon/chat`、`POST /api/echelon/self-test`；当前没有浏览器控制/认证调用入口，尚未通过真实 HTTP 请求访问 |
 | 浏览器面板视觉与点击 | **待手工确认** | Client 模块已加载且槽位 active，但当前环境无法点击或截图；尚未在真实面板中观察新图标/文案、点击“运行指挥官自检”或发送对话 |
 
@@ -41,7 +43,7 @@ Client 侧在安装检查中确认 `sidebar.panellist` 的 `echelon`（order 32�
   "unit": { "name": "echelon", "version": 1 },
   "global": {
     "schemaVersion": 1,
-    "bootCount": 3,
+    "bootCount": 4,
     "commanderSessionId": "<redacted>",
     "lastSelfTest": {
       "ok": true,
@@ -111,6 +113,8 @@ Session 关键片段：
 - [x] 内部 Session 不加入 Workspace 注册表
 - [x] 旧 M0 插件、旧 M0 存储、旧测试会话与旧项目目录清理
 - [x] Echelon 图标、locale 与基础 UI 文案迁移
+- [x] Echelon Core 与 DSH harness/存储/前端适配器分层拆分，M0 数据兼容
+- [x] Core 单元测试与架构边界检查（10 项通过）
 - [ ] 在浏览器面板中确认 Echelon 图标、文案与布局，点击“运行指挥官自检”，发送一条对话并收到回复
 - [ ] 在真实浏览器中验证 `/api/echelon/*` 的已认证 HTTP 路由
 - [ ] 在恢复后的 Agent 上执行一次新回合

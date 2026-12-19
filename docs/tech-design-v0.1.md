@@ -3,7 +3,7 @@
 - 日期：2026-12-19
 - 输入：[spec-v0.1.md](./spec-v0.1.md)
 - 目标运行时：DeepSeek Harness（DSH）`0.3.0-rc.2`
-- 状态：M0 已实施并完成主机侧与客户端槽位验证；M1 设计基线
+- 状态：M0 已实施并完成主机侧与客户端槽位验证；当前已完成 Echelon Core / DSH 适配器分层拆分；M1 设计基线
 - M0 实测结果：[m0-integration-report.md](./m0-integration-report.md)
 
 > 标记约定：
@@ -14,8 +14,8 @@
 
 ## 1. 摘要
 
-1. **Echelon** 是一个独立的 DSH 插件 bundle（`@local/echelon`），包含 Host 插件与自己的 Web 面板；不是 DS-Bot fork，也不依赖 DS-Bot 代码。
-2. 确定性控制（任务树、阶段、调度、权限校验、资产版本、token 计量）由 **EchelonEngine** 完成；模型认知由 DSH 的 **Agent 会话**完成；语义盲审与结构性监察由独立的 **监察员**流程完成。
+1. **Echelon** 是分层编排平台：Core 拥有角色、天赋、组织关系与运作规则；当前仓库中的 DSH 集成包（`@local/echelon`）提供 DSH 前端、DSH harness 适配器与 DSH 存储适配器。不是 DS-Bot fork，也不依赖 DS-Bot 代码。
+2. 确定性控制（任务树、阶段、调度、权限校验、资产版本、token 计量）由 Echelon Core（Engine）完成；模型认知由 harness 的 Agent 会话完成；语义盲审与结构性监察由独立的监察员流程完成。
 3. 角色与会话：
    - **指挥官（Commander）**：唯一、常驻、面向主人公的 DSH Agent 会话。短频快事务直接回复；长任务通过工具创建行政官与任务树。
    - **行政官（Administrator）**：指挥官的同等分身；每个长任务一个独立 DSH Agent 会话；任务树真正的根节点；负责阶段规划、汇总、复盘与最终报告。
@@ -23,8 +23,10 @@
    - **监察员（Inspector）**：独立于执行树的审查角色；语义盲审使用直接 LLM 调用，结构性监察使用规则/工具与语义检查；不使用执行者会话上下文。
 4. 短事务不创建行政官和任务树；编码、写作等长任务才创建行政官并进入任务树。
 5. 每个阶段结束时由行政官重新规划下一阶段的树；任务树创建时**钉住资产版本**，运行期间不受后续编辑影响。
-6. 持久化使用 `ctx.storageDomain`，domain 为 `echelon`（version 1）；每棵树是任务聚合根；工作准则、技能包、天赋内容、项目档案独立存储并带版本。
+6. 持久化语义由 Core 的 StorePort 定义；当前 DSH 适配器使用 `ctx.storageDomain`，domain 为 `echelon`（version 1）；每棵树是任务聚合根；工作准则、技能包、天赋内容、项目档案独立存储并带版本。
 7. 里程碑：**M0 接入验证 → M1 任务执行核心 → M2 复盘与 RSI 闭环 → M3 补齐项**。M0 已完成；M1 起实现指挥官/行政官/执行者/监察员完整链路。
+
+分层边界以 [`architecture-v0.1.md`](./architecture-v0.1.md) 为准：Core 的业务规则不得因更换 harness 或前端而改变。当前 DSH 插件入口 [`index.js`](../index.js) 只负责组装 Core 与 DSH 存储、harness、前端适配器。
 
 ## 2. 设计决策与假设
 
@@ -931,6 +933,7 @@ M0 实测：需要先在 `setup` 中执行 `agentPresets.resolve()` 取得 prese
 ## 12. 参考
 
 - 本仓库规格：[spec-v0.1.md](./spec-v0.1.md)
+- 分层架构：[architecture-v0.1.md](./architecture-v0.1.md)
 - M0 报告：[m0-integration-report.md](./m0-integration-report.md)
 - DSH 运行实例：`0.3.0-rc.2`
 - DS-Bot 参考：
@@ -954,7 +957,7 @@ M0 实测：需要先在 `setup` 中执行 `agentPresets.resolve()` 取得 prese
 echelon/
   package.json              # name @local/echelon、engines.dsh、dsh.bundle/dsh.client、exports、files
   cordis.patch.yml          # 插入 echelon host 行
-  index.js                  # Host 入口；apply(ctx, config)
+  index.js                  # DSH bundle 入口；只组装 Core 与 DSH 适配器
   client.js                 # DSH client module（当前无构建步骤；lazy factory）
   icon.svg
   locale/en.json
@@ -962,17 +965,20 @@ echelon/
   docs/spec-v0.1.md
   docs/tech-design-v0.1.md
   docs/m0-integration-report.md
-  src/host/                 # 引擎、runtime、review、inspection、retrospective、存储、API、工具
+  docs/architecture-v0.1.md
+  src/core/                 # Echelon Core：领域、端口、服务、诊断
+  src/adapters/dsh/         # DSH harness、存储与前端 HTTP 适配器
   src/client/               # 面板与设置 UI 源码（后续复杂 UI）
-  src/shared/               # 常量、schema、共享类型
+  src/shared/               # 常量、schema、共享类型（后续）
   test/                     # node:test 单测与 fake runtime 集成测试
 ```
 
 - Host 当前使用 ESM JavaScript + JSDoc；复杂 UI 出现后再引入 JSX/构建步骤。
 - 依赖策略：`zod` 作为运行时依赖；DSH 包按运行版本声明为 peer/engine 条件；`engines.dsh` 是版本门槛。
-- M0 现状：`index.js`、`client.js`、`src/host/m0-*.js`、`locale`、`icon.svg` 已迁移为 Echelon 品牌与指挥官会话；完整引擎、审查与监察服务在 M1/M2 实现。
+- M0 现状：`index.js`、`client.js`、`src/core/`、`src/adapters/dsh/`、`locale`、`icon.svg` 已迁移为 Echelon 品牌与指挥官会话；完整引擎、审查与监察服务在 M1/M2 实现。
 
 ## 14. 变更记录
 
 - 2026-12-18 v0.1：基于原规格与 DSH 0.3.0-rc.2 接口编写初始技术设计，覆盖 M0–M3 里程碑与待确认项。
 - 2026-12-19 Echelon 开发基线：产品更名为 Echelon；角色体系改为主人公 → 指挥官 → 行政官 → 执行者；新增监察员职责（语义盲审 + 结构性监察三检）；M0 代码与图标迁移完成；本技术设计按新架构重写，移除旧的单一管理角色假设与旧命名。
+- 2026-12-20 分层重构：提取 Echelon Core（角色、7+3 天赋、组织默认规则、HarnessPort/StorePort、通用指挥官服务）；DSH 专用代码拆成 `src/adapters/dsh/` 下的存储、harness 与前端适配器；DSH 入口只做组装；M0 storage domain 与数据兼容。

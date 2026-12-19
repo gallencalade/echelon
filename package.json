@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Echelon — M0 integration spike for DeepSeek Harness.",
+  "description": "Echelon — layered agent orchestration core with a DSH integration adapter (M0).",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./core": "./src/core/index.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -22,6 +23,9 @@
   ],
   "engines": {
     "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "test": "node --test"
   },
   "dsh": {
     "bundle": {
