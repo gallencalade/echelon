@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Echelon",
+    "description": "Echelon 的 M0 接入验证：提供“Echelon”面板，检查 DSH 存储、持久指挥官 Agent 会话、自定义工具调用、token 用量与插件 Host API。这是开发里程碑，不是完整 Bot 团队。"
+  }
+}

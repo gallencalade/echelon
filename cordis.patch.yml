@@ -1,0 +1,6 @@
+- insert:
+    - id: echelon
+      name: '@local/echelon'
+      config:
+        m0:
+          autoSelfTest: true

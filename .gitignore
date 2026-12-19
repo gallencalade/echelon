@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Local tooling and temporary files
+.tmp/
+.tmp-*/
+coverage/
+*.log
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example

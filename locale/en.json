@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Echelon",
+    "description": "M0 integration spike for Echelon: opens the Echelon panel that verifies DSH storage, a persistent commander agent session, a custom tool call, token usage, and the plugin's host API. This is a development milestone, not the full bot team."
+  }
+}
